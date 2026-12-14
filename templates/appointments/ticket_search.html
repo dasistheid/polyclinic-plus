@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-success text-white">Поиск талонов</div>
+            <div class="card-body">
+                <form method="get">
+                    <div class="mb-3">
+                        <label class="form-label">Специализация врача</label>
+                        <input type="text" name="specialty" class="form-control" value="{{ specialty }}" placeholder="Напр. Терапевт">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Дата приема</label>
+                        <input type="date" name="date" class="form-control" value="{{ date_filter }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Пациент (ФИО или ОМС)</label>
+                        <input type="text" name="patient_query" class="form-control" value="{{ patient_query }}">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Найти</button>
+                </form>
+            </div>
+        </div>
+        
+        {% if patient %}
+        <div class="card mt-3 border-info">
+            <div class="card-body">
+                <h5>Выбран пациент:</h5>
+                <p><strong>{{ patient.fio }}</strong><br>ОМС: {{ patient.oms_policy }}</p>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">Свободные талоны ({{ tickets|length }})</div>
+            <div class="card-body">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Дата и время</th>
+                            <th>Врач</th>
+                            <th>Специальность</th>
+                            <th>Кабинет</th>
+                            <th>Действие</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for ticket in tickets %}
+                        <tr>
+                            <td>{{ ticket.appointment_time|date:"d.m.Y H:i" }}</td>
+                            <td>{{ ticket.schedule.staff.fio }}</td>
+                            <td>{{ ticket.schedule.staff.specialization }}</td>
+                            <td>{{ ticket.schedule.office }}</td>
+                            <td>
+                                {% if patient %}
+                                <form method="post" action="{% url 'book_ticket' ticket.id %}">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="oms_policy" value="{{ patient.oms_policy }}">
+                                    <button type="submit" class="btn btn-sm btn-success">Записать</button>
+                                </form>
+                                {% else %}
+                                <span class="text-muted">Выберите пациента</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="5" class="text-center">Нет свободных талонов по заданным критериям</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
