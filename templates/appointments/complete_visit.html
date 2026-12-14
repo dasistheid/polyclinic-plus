@@ -1,0 +1,171 @@
+
+{% extends "base.html" %}
+
+{% block content %}
+<div class="mb-4">
+    <a href="{% url 'doctor_journal' %}" class="btn btn-outline-secondary btn-sm mb-3">
+        ← Назад к журналу
+    </a>
+
+    <h2>Приём пациента</h2>
+    <p class="text-muted">
+        Заполнение медицинской документации
+    </p>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">Информация о пациенте</h5>
+    </div>
+
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <small class="text-muted">ФИО</small>
+                <div class="fw-semibold">{{ ticket.patient.fio }}</div>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <small class="text-muted">Полис ОМС</small>
+                <div class="fw-semibold">{{ ticket.patient.oms_policy }}</div>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <small class="text-muted">Дата рождения</small>
+                <div class="fw-semibold">
+                    {{ ticket.patient.birth_date|date:"d.m.Y" }}
+                </div>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <small class="text-muted">Телефон</small>
+                <div class="fw-semibold">
+                    {{ ticket.patient.phone|default:"Не указан" }}
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <small class="text-muted">Время записи</small>
+                <div class="fw-semibold">
+                    {{ ticket.appointment_time|date:"d.m.Y H:i" }}
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <small class="text-muted">Кабинет</small>
+                <div class="fw-semibold">
+                    {{ ticket.schedule.office.office_number }}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<form method="post">
+    {% csrf_token %}
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Данные приёма</h5>
+        </div>
+
+        <div class="card-body">
+            <div class="mb-3">
+                <label for="complaints" class="form-label">
+                    Жалобы пациента
+                </label>
+                <textarea
+                    class="form-control"
+                    id="complaints"
+                    name="complaints"
+                    rows="3"
+                >{% if visit %}{{ visit.complaints }}{% endif %}</textarea>
+            </div>
+
+            <div class="mb-3">
+                <label for="diagnosis" class="form-label">
+                    Диагноз
+                </label>
+                <input
+                    type="text"
+                    class="form-control"
+                    id="diagnosis"
+                    name="diagnosis"
+                    value="{% if visit %}{{ visit.diagnosis }}{% endif %}"
+                >
+            </div>
+
+            <div class="mb-3">
+                <label for="procedures" class="form-label">
+                    Назначенные процедуры
+                </label>
+                <textarea
+                    class="form-control"
+                    id="procedures"
+                    name="procedures"
+                    rows="3"
+                >{% if visit %}{{ visit.procedures }}{% endif %}</textarea>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Электронная медицинская карта</h5>
+        </div>
+
+        <div class="card-body">
+            <div class="mb-3">
+                <label for="allergies" class="form-label">
+                    Аллергии
+                </label>
+                <textarea
+                    class="form-control"
+                    id="allergies"
+                    name="allergies"
+                    rows="2"
+                >{% if emr %}{{ emr.allergies }}{% endif %}</textarea>
+            </div>
+
+            <div class="mb-3">
+                <label for="chronic_diseases" class="form-label">
+                    Хронические заболевания
+                </label>
+                <textarea
+                    class="form-control"
+                    id="chronic_diseases"
+                    name="chronic_diseases"
+                    rows="2"
+                >{% if emr %}{{ emr.chronic_diseases }}{% endif %}</textarea>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="form-check">
+                <input
+                    class="form-check-input"
+                    type="checkbox"
+                    name="is_no_show"
+                    id="is_no_show"
+                    {% if visit and visit.is_no_show %}checked{% endif %}
+                >
+                <label class="form-check-label" for="is_no_show">
+                    Пациент не явился на приём
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex gap-2 mb-5">
+        <button type="submit" class="btn btn-primary">
+            Сохранить приём
+        </button>
+
+        <a href="{% url 'doctor_journal' %}" class="btn btn-outline-secondary">
+            Отмена
+        </a>
+    </div>
+</form>
+{% endblock %}

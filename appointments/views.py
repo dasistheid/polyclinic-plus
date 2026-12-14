@@ -1,147 +1,303 @@
+
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
+from django.contrib import messages
 from django.db import transaction
 from django.db.models import Q, Count
 from django.utils import timezone
-from datetime import datetime
 
-from .models import Schedule, Ticket, Visit, Office
+from .models import Schedule, Ticket, Visit
 from patients.models import Patient, MedicalRecord
 from core.models import Employee
 from core.decorators import role_required
 
 
-# --- ДАШБОРД (Маршрутизация по ролям) ---
 @login_required
 def dashboard(request):
     try:
-        employee = Employee.objects.get(user=request.user)
-    except Employee.DoesNotExist:
-        return render(request, 'error.html', {'message': 'Сотрудник не найден'})
-
-    context = {'employee': employee}
-    if employee.role.name == 'Регистратор':
-        return render(request, 'appointments/registrar_dashboard.html', context)
-    elif employee.role.name == 'Врач':
-        context['today_visits'] = Visit.objects.filter(
-            doctor=employee, visit_date=timezone.now().date()
-        ).select_related('patient', 'ticket')
-        return render(request, 'appointments/doctor_dashboard.html', context)
-    elif employee.role.name == 'Главный врач':
-        context['stats'] = Visit.objects.values('doctor__fio').annotate(
-            total=Count('id'), no_shows=Count('id', filter=Q(is_no_show=True))
+        employee = Employee.objects.select_related("role").get(
+            user=request.user
         )
-        return render(request, 'appointments/head_doctor_dashboard.html', context)
+    except Employee.DoesNotExist:
+        return render(
+            request,
+            "error.html",
+            {"message": "Сотрудник не найден"}
+        )
 
-    return render(request, 'dashboard.html', context)
+    context = {"employee": employee}
+
+    if employee.role.name == "Регистратор":
+        return render(
+            request,
+            "appointments/registrar_dashboard.html",
+            context
+        )
+
+    if employee.role.name == "Врач":
+        return redirect("schedule:doctor_schedule")
+
+    if employee.role.name == "Главный врач":
+        stats = (
+            Visit.objects
+            .values("doctor__fio")
+            .annotate(
+                total=Count("id"),
+                no_shows=Count("id", filter=Q(is_no_show=True))
+            )
+            .order_by("doctor__fio")
+        )
+
+        context["stats"] = [
+            {
+                **item,
+                "completed": item["total"] - item["no_shows"],
+            }
+            for item in stats
+        ]
+
+        return render(
+            request,
+            "appointments/head_doctor_dashboard.html",
+            context
+        )
 
 
-# --- СЦЕНАРИЙ РЕГИСТРАТОРА: ПОИСК И ЗАПИСЬ ---
+    return render(request, "dashboard.html", context)
+
+
+# Поиск талонов регистратором
+
 @login_required
-@role_required('Регистратор')
+@role_required("Регистратор")
 def ticket_search(request):
-    """Поиск свободных талонов по ФИО, ОМС, специализации и дате"""
-    tickets = Ticket.objects.filter(status='free', schedule__status='active').select_related(
-        'schedule', 'schedule__staff', 'schedule__office'
+    tickets = (
+        Ticket.objects
+        .filter(
+            status="free",
+            schedule__status="active"
+        )
+        .select_related(
+            "schedule",
+            "schedule__staff",
+            "schedule__office"
+        )
+        .order_by("appointment_time")
     )
 
-    # Фильтры
-    specialty = request.GET.get('specialty', '')
-    date_filter = request.GET.get('date', '')
-    patient_query = request.GET.get('patient_query', '')  # ФИО или ОМС
+    specialty = request.GET.get("specialty", "").strip()
+    date_filter = request.GET.get("date", "").strip()
+    patient_query = request.GET.get("patient_query", "").strip()
 
     if specialty:
-        tickets = tickets.filter(schedule__staff__specialization__icontains=specialty)
-    if date_filter:
-        tickets = tickets.filter(schedule__work_date=date_filter)
+        tickets = tickets.filter(
+            schedule__staff__specialization__icontains=specialty
+        )
 
-    # Если ищем конкретного пациента, чтобы показать его текущие записи
+    if date_filter:
+        tickets = tickets.filter(
+            schedule__work_date=date_filter
+        )
+
     patient = None
+
     if patient_query:
-        patient = Patient.objects.filter(
-            Q(fio__icontains=patient_query) | Q(oms_policy=patient_query)
-        ).first()
+        patient = (
+            Patient.objects
+            .filter(
+                Q(fio__icontains=patient_query)
+                | Q(oms_policy=patient_query)
+            )
+            .first()
+        )
 
     context = {
-        'tickets': tickets,
-        'patient': patient,
-        'specialty': specialty,
-        'date_filter': date_filter,
-        'patient_query': patient_query
+        "tickets": tickets,
+        "patient": patient,
+        "specialty": specialty,
+        "date_filter": date_filter,
+        "patient_query": patient_query,
     }
-    return render(request, 'appointments/ticket_search.html', context)
 
+    return render(
+        request,
+        "appointments/ticket_search.html",
+        context
+    )
+
+
+# Бронирование талона
 
 @login_required
-@role_required('Регистратор')
-@transaction.atomic  # КРИТИЧНО: Защита от двойной записи (целостность данных из ТЗ)
+@role_required("Регистратор")
 def book_ticket(request, ticket_id):
-    """Запись пациента на прием. Блокирует строку в БД до конца транзакции."""
-    ticket = get_object_or_404(Ticket, id=ticket_id)
+    if request.method != "POST":
+        return redirect("ticket_search")
 
-    # Блокируем талон для обновления (SELECT FOR UPDATE)
-    ticket = Ticket.objects.select_for_update().get(id=ticket_id)
+    with transaction.atomic():
+        ticket = get_object_or_404(
+            Ticket.objects.select_for_update().select_related("schedule"),
+            pk=ticket_id
+        )
 
-    if ticket.status != 'free':
-        return render(request, 'appointments/ticket_error.html', {'message': 'Талон уже занят или отменен!'})
+        if ticket.schedule.status != "active":
+            messages.error(
+                request,
+                "Нельзя записать пациента: расписание отменено."
+            )
+            return redirect("ticket_search")
 
-    if request.method == 'POST':
-        oms_policy = request.POST.get('oms_policy')
+        if ticket.status != "free":
+            messages.error(
+                request,
+                "Этот талон уже занят, отменён или недоступен."
+            )
+            return redirect("ticket_search")
+
+        oms_policy = request.POST.get("oms_policy", "").strip()
+
         try:
             patient = Patient.objects.get(oms_policy=oms_policy)
         except Patient.DoesNotExist:
-            return render(request, 'appointments/ticket_error.html',
-                          {'message': 'Пациент с таким ОМС не найден. Сначала зарегистрируйте его.'})
+            messages.error(
+                request,
+                "Пациент с таким полисом ОМС не найден. "
+                "Сначала зарегистрируйте пациента."
+            )
+            return redirect("ticket_search")
 
         ticket.patient = patient
-        ticket.status = 'booked'
-        ticket.save()
-        return redirect('ticket_search')
+        ticket.status = "booked"
+        ticket.save(update_fields=["patient", "status"])
 
-    return render(request, 'appointments/book_ticket.html', {'ticket': ticket})
+    messages.success(
+        request,
+        f"Пациент {patient.fio} успешно записан на приём."
+    )
+
+    return redirect(
+        f"{redirect('ticket_search').url}?patient_query={patient.oms_policy}"
+    )
 
 
-# --- СЦЕНАРИЙ ВРАЧА: ЖУРНАЛ И ЭМК ---
+# Журнал врача
+
 @login_required
-@role_required('Врач')
+@role_required("Врач")
 def doctor_journal(request):
-    """Журнал посещений врача на сегодня"""
-    today = timezone.now().date()
-    visits = Visit.objects.filter(doctor__user=request.user, visit_date=today).select_related('patient', 'ticket')
-    return render(request, 'appointments/doctor_journal.html', {'visits': visits})
+    employee = request.user.employee
+    today = timezone.localdate()
 
+    tickets = (
+        Ticket.objects
+        .filter(
+            schedule__staff=employee,
+            appointment_time__date=today,
+            status__in=["booked", "done", "no_show"],
+            patient__isnull=False
+        )
+        .select_related(
+            "patient",
+            "schedule",
+            "schedule__office"
+        )
+        .order_by("appointment_time")
+    )
+
+    return render(
+        request,
+        "appointments/doctor_journal.html",
+        {
+            "tickets": tickets,
+            "today": today,
+        }
+    )
+
+
+# Заполнение приёма и электронной медицинской карты
 
 @login_required
-@role_required('Врач')
-def complete_visit(request, visit_id):
-    """Заполнение данных визита и ЭМК. Отметка неявки."""
-    visit = get_object_or_404(Visit, id=visit_id, doctor__user=request.user)
+@role_required("Врач")
+def complete_visit(request, ticket_id):
+    employee = request.user.employee
 
-    if request.method == 'POST':
-        visit.complaints = request.POST.get('complaints', '')
-        visit.diagnosis = request.POST.get('diagnosis', '')
-        visit.procedures = request.POST.get('procedures', '')
-        visit.is_no_show = request.POST.get('is_no_show') == 'on'
-        visit.save()
+    ticket = get_object_or_404(
+        Ticket.objects.select_related("patient", "schedule", "schedule__office"),
+        pk=ticket_id,
+        schedule__staff=employee,
+        patient__isnull=False
+    )
 
-        # Обновляем статус талона
-        visit.ticket.status = 'no_show' if visit.is_no_show else 'done'
-        visit.ticket.save()
+    if ticket.status not in ["booked", "done", "no_show"]:
+        messages.error(
+            request,
+            "Этот талон нельзя обработать."
+        )
+        return redirect("doctor_journal")
 
-        # Обновляем ЭМК пациента (если есть данные)
-        emr, created = MedicalRecord.objects.get_or_create(patient=visit.patient)
-        if request.POST.get('allergies'):
-            emr.allergies = request.POST.get('allergies')
-        if request.POST.get('chronic_diseases'):
-            emr.chronic_diseases = request.POST.get('chronic_diseases')
-        emr.save()
+    visit = Visit.objects.filter(ticket=ticket).first()
 
-        return redirect('doctor_journal')
+    emr = MedicalRecord.objects.filter(
+        patient=ticket.patient
+    ).first()
 
-    # Получаем текущую ЭМК для предзаполнения
-    try:
-        emr = MedicalRecord.objects.get(patient=visit.patient)
-    except MedicalRecord.DoesNotExist:
-        emr = None
+    if request.method == "POST":
+        complaints = request.POST.get("complaints", "").strip()
+        diagnosis = request.POST.get("diagnosis", "").strip()
+        procedures = request.POST.get("procedures", "").strip()
+        is_no_show = request.POST.get("is_no_show") == "on"
 
-    return render(request, 'appointments/complete_visit.html', {'visit': visit, 'emr': emr})
+        with transaction.atomic():
+            ticket = Ticket.objects.select_for_update().get(
+                pk=ticket.pk
+            )
+
+            visit, created = Visit.objects.update_or_create(
+                ticket=ticket,
+                defaults={
+                    "patient": ticket.patient,
+                    "doctor": employee,
+                    "complaints": complaints,
+                    "diagnosis": diagnosis,
+                    "procedures": procedures,
+                    "is_no_show": is_no_show,
+                }
+            )
+
+            ticket.status = "no_show" if is_no_show else "done"
+            ticket.save(update_fields=["status"])
+
+            emr, created = MedicalRecord.objects.get_or_create(
+                patient=ticket.patient
+            )
+
+            emr.allergies = request.POST.get(
+                "allergies",
+                emr.allergies
+            ).strip()
+
+            emr.chronic_diseases = request.POST.get(
+                "chronic_diseases",
+                emr.chronic_diseases
+            ).strip()
+
+            emr.save(
+                update_fields=["allergies", "chronic_diseases"]
+            )
+
+        messages.success(
+            request,
+            "Данные приёма успешно сохранены."
+        )
+
+        return redirect("doctor_journal")
+
+    return render(
+        request,
+        "appointments/complete_visit.html",
+        {
+            "ticket": ticket,
+            "visit": visit,
+            "emr": emr,
+        }
+    )

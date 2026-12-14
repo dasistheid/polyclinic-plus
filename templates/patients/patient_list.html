@@ -1,0 +1,93 @@
+
+{% extends "base.html" %}
+
+{% block title %}Пациенты | Поликлиника+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <div>
+        <h2 class="page-title mb-1">Пациенты</h2>
+        <p class="text-muted mb-0">Реестр зарегистрированных пациентов</p>
+    </div>
+
+    {% if user.is_superuser or user.employee.role.name == "Регистратор" or user.employee.role.name == "Главный врач" or user.employee.role.name == "Администратор" %}
+        <a href="{% url 'patients:create' %}" class="btn btn-primary">
+            Зарегистрировать пациента
+        </a>
+    {% endif %}
+</div>
+
+<div class="card mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-2">
+            <div class="col-md-9">
+                <input
+                    type="text"
+                    name="q"
+                    class="form-control"
+                    placeholder="Введите ФИО или номер полиса ОМС"
+                    value="{{ query }}"
+                >
+            </div>
+
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary flex-grow-1">
+                    Найти
+                </button>
+
+                <a href="{% url 'patients:list' %}" class="btn btn-outline-secondary">
+                    Сбросить
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-white py-3">
+        <strong>Список пациентов</strong>
+        <span class="text-muted ms-2">Найдено: {{ patients|length }}</span>
+    </div>
+
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>№</th>
+                        <th>ФИО</th>
+                        <th>Полис ОМС</th>
+                        <th>Дата рождения</th>
+                        <th>Телефон</th>
+                        <th>Действие</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    {% for patient in patients %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>{{ patient.fio }}</td>
+                            <td>{{ patient.oms_policy }}</td>
+                            <td>{{ patient.birth_date|date:"d.m.Y" }}</td>
+                            <td>{{ patient.phone|default:"—" }}</td>
+                            <td>
+                                <a href="{% url 'patients:detail' patient.pk %}"
+                                   class="btn btn-sm btn-outline-primary">
+                                    Открыть
+                                </a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                Пациенты не найдены.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,30 +1,146 @@
+
+{% load static %}
 <!DOCTYPE html>
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>Поликлиника+</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Поликлиника+{% endblock %}</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+        body {
+            background-color: #f4f6f9;
+            min-height: 100vh;
+        }
+
+        .navbar-brand {
+            font-weight: 700;
+        }
+
+        .main-container {
+            padding-top: 28px;
+            padding-bottom: 40px;
+        }
+
+        .card {
+            border: none;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .page-title {
+            font-weight: 600;
+            margin-bottom: 24px;
+        }
+
+        .table th {
+            white-space: nowrap;
+        }
+    </style>
+
+    {% block extra_css %}{% endblock %}
 </head>
-<body class="bg-light">
+
+<body>
 <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
     <div class="container">
-        <a class="navbar-brand" href="{% url 'dashboard' %}">Поликлиника+</a>
-        <div class="navbar-nav ms-auto">
-            {% if user.is_authenticated %}
-                <span class="navbar-text me-3">{{ user.employee.fio }} ({{ user.employee.role.name }})</span>
-                <a class="nav-link" href="{% url 'logout' %}">Выйти</a>
-            {% endif %}
-        </div>
+        <a class="navbar-brand" href="{% url 'dashboard' %}">
+            Поликлиника+
+        </a>
+
+        {% if user.is_authenticated %}
+            <button class="navbar-toggler" type="button"
+                    data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                    aria-controls="mainNavbar" aria-expanded="false"
+                    aria-label="Открыть меню">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="mainNavbar">
+                <ul class="navbar-nav me-auto">
+                    {% if user.is_superuser or user.employee.role.name == "Регистратор" or user.employee.role.name == "Врач" or user.employee.role.name == "Главный врач" or user.employee.role.name == "Администратор" %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'patients:list' %}">
+                                Пациенты
+                            </a>
+                        </li>
+                    {% endif %}
+
+                    {% if user.is_superuser or user.employee.role.name == "Регистратор" %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'ticket_search' %}">
+                                Запись на приём
+                            </a>
+                        </li>
+                    {% endif %}
+
+                    {% if user.is_superuser or user.employee.role.name == "Врач" %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'schedule:doctor_schedule' %}">
+                                Моё расписание
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'doctor_journal' %}">
+                                Журнал посещений
+                            </a>
+                        </li>
+                    {% endif %}
+
+                    {% if user.is_superuser or user.employee.role.name == "Администратор" %}
+                        <li class="nav-item">
+                            <a class="nav-link" href="{% url 'schedule:schedule_list' %}">
+                                Управление расписанием
+                            </a>
+                        </li>
+                    {% endif %}
+
+                </ul>
+
+                <div class="d-flex align-items-center gap-3">
+                    <span class="navbar-text">
+                        {% if user.employee %}
+                            {{ user.employee.fio }} · {{ user.employee.role.name }}
+                        {% else %}
+                            {{ user.username }}
+                        {% endif %}
+                    </span>
+
+                    <form method="post" action="{% url 'logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-light btn-sm">
+                            Выйти
+                        </button>
+                    </form>
+                </div>
+            </div>
+        {% endif %}
     </div>
 </nav>
 
-<div class="container mt-4">
+<main class="container main-container">
     {% if messages %}
         {% for message in messages %}
-            <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+            <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show"
+                 role="alert">
+                {{ message }}
+                <button type="button" class="btn-close"
+                        data-bs-dismiss="alert" aria-label="Закрыть"></button>
+            </div>
         {% endfor %}
     {% endif %}
+
     {% block content %}{% endblock %}
-</div>
+</main>
+
+<footer class="border-top py-3 bg-white">
+    <div class="container text-center text-muted small">
+        Информационная система «Поликлиника+»
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+{% block extra_js %}{% endblock %}
 </body>
 </html>

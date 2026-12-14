@@ -1,0 +1,48 @@
+
+{% extends "base.html" %}
+
+{% block title %}Моё расписание{% endblock %}
+
+{% block content %}
+<h2 class="mb-3">Моё расписание</h2>
+
+<p class="text-muted">
+    Врач: {{ employee.fio }}
+</p>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        {% if schedules %}
+            <div class="table-responsive">
+                <table class="table table-bordered table-striped">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Дата приёма</th>
+                            <th>Начало</th>
+                            <th>Окончание</th>
+                            <th>Кабинет</th>
+                            <th>Корпус</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        {% for item in schedules %}
+                            <tr>
+                                <td>{{ item.work_date|date:"d.m.Y" }}</td>
+                                <td>{{ item.start_time|time:"H:i" }}</td>
+                                <td>{{ item.end_time|time:"H:i" }}</td>
+                                <td>{{ item.office.office_number }}</td>
+                                <td>{{ item.office.building|default:"—" }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="alert alert-info mb-0">
+                Активное расписание отсутствует.
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,46 @@
+
+{% extends "base.html" %}
+
+{% block title %}Панель администратора{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="page-title">Панель администратора</h2>
+    <p class="text-muted">
+        Добро пожаловать, {{ employee.fio }}.
+        Выберите раздел для управления системой.
+    </p>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Управление расписанием</h5>
+                <p class="card-text text-muted">
+                    Создание, просмотр, изменение и отмена расписания врачей.
+                </p>
+                <a href="{% url 'schedule:schedule_list' %}"
+                   class="btn btn-primary">
+                    Открыть расписание
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Пациенты</h5>
+                <p class="card-text text-muted">
+                    Просмотр и регистрация пациентов.
+                </p>
+                <a href="{% url 'patients:list' %}"
+                   class="btn btn-primary">
+                    Открыть список пациентов
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

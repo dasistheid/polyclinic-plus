@@ -1,0 +1,48 @@
+
+{% extends "base.html" %}
+
+{% block title %}Рабочее место регистратора{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <h2 class="page-title">Рабочее место регистратора</h2>
+    <p class="text-muted">
+        Добро пожаловать, {{ employee.fio }}.
+        Здесь доступны основные операции регистратуры.
+    </p>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Пациенты</h5>
+                <p class="card-text text-muted">
+                    Просмотр списка пациентов, поиск карточек
+                    и регистрация новых пациентов.
+                </p>
+                <a href="{% url 'patients:list' %}"
+                   class="btn btn-primary">
+                    Перейти к пациентам
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <h5 class="card-title">Запись на приём</h5>
+                <p class="card-text text-muted">
+                    Поиск свободных талонов и запись пациентов
+                    к врачам.
+                </p>
+                <a href="{% url 'ticket_search' %}"
+                   class="btn btn-primary">
+                    Перейти к записи
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

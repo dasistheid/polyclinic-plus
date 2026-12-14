@@ -1,0 +1,83 @@
+
+{% extends "base.html" %}
+
+{% block title %}Карточка пациента | Поликлиника+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+    <div>
+        <h2 class="page-title mb-1">Карточка пациента</h2>
+        <p class="text-muted mb-0">{{ patient.fio }}</p>
+    </div>
+
+    <div class="d-flex gap-2">
+        {% if user.is_superuser or user.employee.role.name == "Регистратор" or user.employee.role.name == "Главный врач" or user.employee.role.name == "Администратор" %}
+            <a href="{% url 'patients:update' patient.pk %}"
+               class="btn btn-outline-primary">
+                Редактировать
+            </a>
+        {% endif %}
+
+        <a href="{% url 'patients:list' %}"
+           class="btn btn-outline-secondary">
+            К списку
+        </a>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header bg-white">
+                <strong>Персональные данные</strong>
+            </div>
+
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-5">ФИО</dt>
+                    <dd class="col-sm-7">{{ patient.fio }}</dd>
+
+                    <dt class="col-sm-5">Полис ОМС</dt>
+                    <dd class="col-sm-7">{{ patient.oms_policy }}</dd>
+
+                    <dt class="col-sm-5">Дата рождения</dt>
+                    <dd class="col-sm-7">{{ patient.birth_date|date:"d.m.Y" }}</dd>
+
+                    <dt class="col-sm-5">Телефон</dt>
+                    <dd class="col-sm-7">{{ patient.phone|default:"Не указан" }}</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header bg-white">
+                <strong>Электронная медицинская карта</strong>
+            </div>
+
+            <div class="card-body">
+                {% if medical_record %}
+                    <div class="mb-4">
+                        <h6>Аллергии</h6>
+                        <p class="text-muted">
+                            {{ medical_record.allergies|default:"Данные отсутствуют."|linebreaksbr }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <h6>Хронические заболевания</h6>
+                        <p class="text-muted">
+                            {{ medical_record.chronic_diseases|default:"Данные отсутствуют."|linebreaksbr }}
+                        </p>
+                    </div>
+                {% else %}
+                    <div class="alert alert-info mb-0">
+                        Электронная медицинская карта пока не создана.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
