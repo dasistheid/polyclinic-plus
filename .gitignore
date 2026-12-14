@@ -1,7 +1,28 @@
-venv/
+
+# Python
 __pycache__/
-*.pyc
-.env
-.pytest_cache/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+venv/
+.venv/
+
+# Django
+*.log
+db.sqlite3
 staticfiles/
 media/
+
+# Environment variables
+.env
+.env.*
+
+# IDE
+.idea/
+.vscode/
+
+# Tests
+.pytest_cache/
+.coverage
+htmlcov/
