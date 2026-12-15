@@ -1,0 +1,16 @@
+
+.git
+.idea
+.vscode
+venv
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.coverage
+htmlcov
+.env
+.env.*
+backup
+staticfiles
+media
